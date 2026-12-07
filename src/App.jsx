@@ -625,80 +625,25 @@ const Cube = () => (
   <div className="cube">{["f", "b", "r", "l", "t", "bt"].map((f) => <i key={f} className={f} />)}</div>
 );
 
-const HERO_VIDEO = "/hero-scrub.mp4";
-const HERO_POSTER = "/hero-poster.jpg";
-const HERO_CAPS = [
-  ["01 · Frontend", "React.js, hooks and reusable components"],
-  ["02 · Backend", "Node.js, Express.js and JWT-secured REST APIs"],
-  ["03 · Database", "MongoDB and MySQL, from schema to query"],
-];
-
-/* The video is played by scroll: scroll position (0..1) becomes the video's current time. */
-function ScrollVideo({ progress }) {
-  const ref = useRef(null);
-  const reduce = useReduced();
-  const st = useRef({ target: 0, cur: 0, dur: 0 });
-  useMotionValueEvent(progress, "change", (v) => { st.current.target = clamp(v) * st.current.dur; });
-  useEffect(() => {
-    const v = ref.current;
-    if (!v) return;
-    const onMeta = () => {
-      st.current.dur = Math.max(0, v.duration - 0.05);
-      st.current.target = st.current.cur = clamp(progress.get()) * st.current.dur;
-      if (!reduce) v.currentTime = st.current.cur;
-    };
-    if (v.readyState >= 1) onMeta();
-    v.addEventListener("loadedmetadata", onMeta);
-    if (reduce) return () => v.removeEventListener("loadedmetadata", onMeta);
-    v.play().then(() => v.pause()).catch(() => {}); // unlocks seeking on iPhone Safari
-    let raf = 0;
-    const loop = () => {
-      const s = st.current;
-      s.cur += (s.target - s.cur) * 0.14; // ease toward the scroll position: smooth, no jitter
-      if (s.dur && Math.abs(v.currentTime - s.cur) > 0.02) v.currentTime = s.cur;
-      raf = requestAnimationFrame(loop);
-    };
-    loop();
-    return () => { cancelAnimationFrame(raf); v.removeEventListener("loadedmetadata", onMeta); };
-  }, [reduce, progress]);
-  return <video ref={ref} className="hero-video" src={HERO_VIDEO} poster={HERO_POSTER} muted playsInline preload="auto" tabIndex={-1} aria-hidden="true" />;
-}
-
-function HeroCap({ p, i, title, text }) {
-  const a = 0.3 + i * 0.22;
-  const o = useTransform(p, [a - 0.06, a, a + 0.14, a + 0.2], [0, 1, 1, 0]);
-  const y = useTransform(p, [a - 0.06, a, a + 0.14, a + 0.2], [30, 0, 0, -30]);
-  return (
-    <motion.div className="hero-cap" style={{ opacity: o, y }}>
-      <small>{title}</small>
-      <b>{text}</b>
-    </motion.div>
-  );
-}
-
 function Hero({ ready = true }) {
   const ref = useRef(null);
   const compact = useCompact();
   const reduce = useReduced();
-  const { scrollYProgress: sp } = useScroll({ target: ref, offset: ["start start", "end end"] });
+  const { scrollYProgress: sp } = useScroll({ target: ref, offset: ["start start", "end start"] });
   const gridY = useTransform(sp, [0, 1], reduce ? [0, 0] : [0, 90]);
   const blobY = useTransform(sp, [0, 1], reduce ? [0, 0] : [0, 180]);
   const blobX = useTransform(mx, [-1, 1], reduce ? [0, 0] : [50, -50]);
   const typeY = useTransform(sp, [0, 1], reduce ? [0, 0] : [0, -140]);
   const typeX = useTransform(mx, [-1, 1], reduce ? [0, 0] : [-30, 30]);
-  const contentY = useTransform(sp, [0, 0.22], reduce ? [0, 0] : [0, -90]);
-  const contentO = useTransform(sp, [0, 0.2], reduce ? [1, 1] : [1, 0]);
-  const fxO = useTransform(sp, [0, 0.25], reduce ? [1, 1] : [1, 0]);
-  const shadeO = useTransform(sp, [0, 0.3], reduce ? [1, 1] : [1, 0.18]);
+  const contentY = useTransform(sp, [0, 0.7], reduce ? [0, 0] : [0, -90]);
+  const contentO = useTransform(sp, [0, 0.7], reduce ? [1, 1] : [1, 0]);
+  const fxO = useTransform(sp, [0, 0.8], reduce ? [1, 1] : [1, 0]);
   const cueO = useTransform(sp, [0, 0.1], reduce ? [1, 1] : [1, 0]);
   const [go, setGo] = useState(false);
   useEffect(() => { if (!ready) return; const t = setTimeout(() => setGo(true), 80); return () => clearTimeout(t); }, [ready]);
   return (
     <section id="home" ref={ref} className="hero">
       <div className="hero-pin">
-        {/* video: scrubbed by scroll */}
-        <ScrollVideo progress={sp} />
-        <motion.div className="hero-shade" style={{ opacity: shadeO }} />
         <div className="hero-vig" />
 
         <motion.div className="hero-fx" style={{ opacity: fxO }} aria-hidden="true">
@@ -744,8 +689,6 @@ function Hero({ ready = true }) {
             <Magnetic><a className="btn ghost" href="#contact">Contact Me</a></Magnetic>
           </motion.div>
         </motion.div>
-
-        {!reduce && HERO_CAPS.map(([t, x], i) => <HeroCap key={t} p={sp} i={i} title={t} text={x} />)}
 
         <motion.a className="scroll-cue" href="#about" aria-label="Scroll down to About" style={{ opacity: cueO }}>
           <span className="mouse"><i /></span><small>Scroll</small>
