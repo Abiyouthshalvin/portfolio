@@ -780,7 +780,7 @@ function About() {
               {[["2019 – 2022", "Diploma in Computer Science", "Morning Star Polytechnic College, Nagercoil"],
                 ["2022 – 2025", "B.E. Computer Science Engineering", "Jeppiaar Engineering College, Chennai"],
                 ["Apr – Aug 2025", "MERN Stack Course", "Naresh IT, Hyderabad"],
-                ["Sep 2025 – now", "React JS Developer", "Adot Publishing Service, Chennai"]].map(([y, t, s], i) => (
+                ["Sep 2025 – Oct 2026", "React JS Developer", "Adot Publishing Service, Chennai"]].map(([y, t, s], i) => (
                 <motion.li key={t} className="glass" {...reveal(i)}>
                   <span>{y}</span><div><b>{t}</b><small>{s}</small></div>
                 </motion.li>
