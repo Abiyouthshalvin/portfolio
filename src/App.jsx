@@ -1,4 +1,21 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+
+/* theme: light by default, remembers the choice */
+const THEME_KEY = "theme";
+const readTheme = () => { try { return localStorage.getItem(THEME_KEY) === "dark" ? "dark" : "light"; } catch { return "light"; } };
+if (typeof document !== "undefined") document.documentElement.dataset.theme = readTheme();
+function useTheme() {
+  const [theme, setTheme] = useState(readTheme);
+  const toggle = useCallback(() => {
+    setTheme((t) => {
+      const n = t === "dark" ? "light" : "dark";
+      document.documentElement.dataset.theme = n;
+      try { localStorage.setItem(THEME_KEY, n); } catch { /* storage blocked: still works for this visit */ }
+      return n;
+    });
+  }, []);
+  return [theme, toggle];
+}
 import {
   AnimatePresence, MotionConfig, motion, motionValue, useInView,
   useMotionValueEvent, useScroll, useTransform,
@@ -157,27 +174,6 @@ function startPointer() {
   tick();
 }
 
-/* Scroll offsets (px) of the main sections, used to move the fixed 3D model between them. */
-function useSectionTops() {
-  const [tops, setTops] = useState(null);
-  useEffect(() => {
-    const measure = () => {
-      const y = window.scrollY;
-      const t = ["home", "about", "skills", "experience", "projects"].map((id) => {
-        const el = document.getElementById(id);
-        return el ? Math.round(el.getBoundingClientRect().top + y) : 0;
-      });
-      setTops((p) => (p && p.join() === t.join() ? p : t));
-    };
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(document.body);
-    window.addEventListener("resize", measure);
-    document.fonts?.ready.then(measure);
-    return () => { ro.disconnect(); window.removeEventListener("resize", measure); };
-  }, []);
-  return tops;
-}
 
 /* ================= small building blocks ================= */
 function Magnetic({ children, strength = 0.35 }) {
@@ -341,148 +337,236 @@ function useDrag(onStep, threshold = 60) {
   return { dx, dragging, bind };
 }
 
-/* ================= site-wide mouse / touch effects ================= */
-function Cursor() {
-  const fine = useMedia("(hover: hover) and (pointer: fine)");
-  const [hot, setHot] = useState(false);
-  useEffect(() => {
-    if (!fine) return;
-    const over = (e) => setHot(!!e.target.closest?.("a, button, input, textarea, [data-hot]"));
-    window.addEventListener("pointerover", over, { passive: true });
-    return () => window.removeEventListener("pointerover", over);
-  }, [fine]);
-  if (!fine) return null;
-  return (
-    <>
-      <motion.div className={`cursor ${hot ? "hot" : ""}`} style={{ x: pxv, y: pyv }} aria-hidden="true" />
-      <motion.div className="cursor-dot" style={{ x: pxv, y: pyv }} aria-hidden="true" />
-    </>
-  );
-}
 
-function Spotlight() {
-  return <motion.div className="spot" style={{ x: pxv, y: pyv }} aria-hidden="true" />;
-}
 
-function Particles() {
-  const ref = useRef(null);
-  const compact = useCompact();
-  const reduce = useReduced();
-  useEffect(() => {
-    const c = ref.current, ctx = c.getContext("2d");
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-    let W = 0, H = 0, raf = 0, on = true;
-    const cols = ["16,185,129", "5,150,105", "110,231,183"];
-    const N = reduce ? 28 : compact ? 34 : 72;
-    let parts = [];
-    const resize = () => {
-      W = window.innerWidth; H = window.innerHeight;
-      c.width = W * dpr; c.height = H * dpr;
-      c.style.width = W + "px"; c.style.height = H + "px";
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    };
-    resize();
-    parts = Array.from({ length: N }, (_, i) => ({
-      x: Math.random() * W, y: Math.random() * H,
-      vx: (Math.random() - 0.5) * 0.28, vy: (Math.random() - 0.5) * 0.28,
-      r: Math.random() * 1.5 + 0.7, col: cols[i % 3],
-    }));
-    const draw = (move) => {
-      ctx.clearRect(0, 0, W, H);
-      const { px, py } = target;
-      for (let i = 0; i < parts.length; i++) {
-        const p = parts[i];
-        if (move) {
-          p.x += p.vx; p.y += p.vy;
-          const dx = p.x - px, dy = p.y - py, d2 = dx * dx + dy * dy;
-          if (d2 < 26000) { const d = Math.sqrt(d2) || 1, f = (1 - d2 / 26000) * 2.2; p.x += (dx / d) * f; p.y += (dy / d) * f; }
-          if (p.x < -10) p.x = W + 10; if (p.x > W + 10) p.x = -10;
-          if (p.y < -10) p.y = H + 10; if (p.y > H + 10) p.y = -10;
-        }
-        ctx.fillStyle = `rgba(${p.col},0.75)`;
-        ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.283); ctx.fill();
-        if (!compact) for (let j = i + 1; j < parts.length; j++) {
-          const q = parts[j], ex = p.x - q.x, ey = p.y - q.y, e2 = ex * ex + ey * ey;
-          if (e2 < 11000) { ctx.strokeStyle = `rgba(${p.col},${0.16 * (1 - e2 / 11000)})`; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.stroke(); }
-        }
-      }
-    };
-    const loop = () => { if (on) draw(true); raf = requestAnimationFrame(loop); };
-    if (reduce) draw(false); else loop();
-    const vis = () => { on = !document.hidden; };
-    document.addEventListener("visibilitychange", vis);
-    window.addEventListener("resize", resize);
-    return () => { cancelAnimationFrame(raf); document.removeEventListener("visibilitychange", vis); window.removeEventListener("resize", resize); };
-  }, [compact, reduce]);
-  return <canvas ref={ref} className="particles" aria-hidden="true" />;
-}
 
 function ProgressBar() {
   const { scrollYProgress } = useScroll();
   return <motion.div className="progress" style={{ scaleX: scrollYProgress }} />;
 }
 
-/* ================= fixed 3D model (CSS 3D laptop, follows you through Hero > About > Skills) ================= */
-function Model3D() {
-  const tops = useSectionTops();
-  const compact = useCompact();
+
+
+
+
+/* ================= LIQUID FIELD: soft metaballs that melt towards the pointer ================= */
+function LiquidField() {
+  const ref = useRef(null);
   const reduce = useReduced();
-  const { scrollY } = useScroll();
-  const W = typeof window !== "undefined" ? window.innerWidth : 1280;
-  const H = typeof window !== "undefined" ? window.innerHeight : 800;
-  const t = tops || [0, H, H * 2, H * 3, H * 4];
-  const marks = [0, t[1] - H, t[1], Math.max(t[1] + 1, t[2] - H * 0.9), Math.max(t[1] + 2, t[2]), Math.max(t[1] + 3, t[3] + H * 0.15)];
-  // keep the marks strictly increasing
-  for (let i = 1; i < marks.length; i++) if (marks[i] <= marks[i - 1]) marks[i] = marks[i - 1] + 1;
-  const xs = compact ? [0.26, 0.26, 0.26, 0.26, 0.26, 0.26].map((k) => k * W) : [-0.27, -0.27, -0.27, -0.27, 0.37, 0.37].map((k) => k * W);
-  const ys = compact ? [-0.3, -0.3, -0.3, -0.3, -0.34, -0.34].map((k) => k * H) : [0.22, 0.22, 0.22, 0.22, -0.3, -0.3].map((k) => k * H);
-  const ss = compact ? [0.4, 0.4, 0.4, 0.4, 0.34, 0.34] : [0.74, 0.74, 0.74, 0.74, 0.42, 0.42];
-  const os = compact ? [0, 0, 0.2, 0.15, 0, 0] : [0, 0, 0.95, 0.9, 0.55, 0];
-  const x = useTransform(scrollY, marks, xs);
-  const y = useTransform(scrollY, marks, ys);
-  const scale = useTransform(scrollY, marks, ss);
-  const opacity = useTransform(scrollY, marks, os);
-  const spin = useTransform(scrollY, [0, 4000], reduce ? [0, 0] : [0, 160]);
-  const ry0 = useTransform(mx, [-1, 1], reduce ? [0, 0] : [-26, 26]);
-  const rx0 = useTransform(my, [-1, 1], reduce ? [0, 0] : [10, -10]);
-  const ry = useTransform([ry0, spin], ([a, b]) => a + Math.sin((b * Math.PI) / 180) * 18);
+  useEffect(() => {
+    const c = ref.current, ctx = c.getContext("2d");
+    const S = 5; // render at 1/5 size, the browser smooths it up: cheap and soft
+    let W = 0, H = 0, img = null, raf = 0, live = true, last = 0, rgb = [188, 200, 255], themeKey = "";
+    const ptr = { x: 0.72, y: 0.45, tx: 0.72, ty: 0.45 };
+    const balls = [
+      { r: 0.3, fx: 0.00021, fy: 0.00017, px: 0.2, py: 1.3, cx: 0.72, cy: 0.5, ax: 0.1, ay: 0.12 },
+      { r: 0.2, fx: 0.00033, fy: 0.00025, px: 2.1, py: 0.4, cx: 0.55, cy: 0.38, ax: 0.14, ay: 0.1 },
+      { r: 0.17, fx: 0.00029, fy: 0.00037, px: 4.0, py: 2.2, cx: 0.86, cy: 0.62, ax: 0.08, ay: 0.14 },
+      { r: 0.12, fx: 0.00041, fy: 0.00031, px: 1.1, py: 5.0, cx: 0.64, cy: 0.7, ax: 0.12, ay: 0.08 },
+    ];
+    const resize = () => {
+      const r = c.getBoundingClientRect();
+      W = Math.max(8, Math.round(r.width / S)); H = Math.max(8, Math.round(r.height / S));
+      c.width = W; c.height = H; img = ctx.createImageData(W, H);
+    };
+    const readColour = () => {
+      const key = document.documentElement.dataset.theme || "light";
+      if (key === themeKey) return;
+      themeKey = key;
+      const v = getComputedStyle(c).getPropertyValue("--blob-rgb").trim().split(/\s+/).map(Number);
+      if (v.length === 3 && v.every((n) => !Number.isNaN(n))) rgb = v;
+    };
+    const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+    const draw = (now) => {
+      readColour();
+      ptr.x += (ptr.tx - ptr.x) * 0.06; ptr.y += (ptr.ty - ptr.y) * 0.06;
+      const R = Math.min(W, H * 1.5);
+      const pts = balls.map((b) => ({ x: (b.cx + Math.sin(now * b.fx + b.px) * b.ax) * W, y: (b.cy + Math.cos(now * b.fy + b.py) * b.ay) * H, r: b.r * R }));
+      pts.push({ x: ptr.x * W, y: ptr.y * H, r: 0.16 * R });
+      const d = img.data;
+      let i = 0;
+      for (let y = 0; y < H; y++) {
+        for (let x = 0; x < W; x++, i += 4) {
+          let f = 0;
+          for (let k = 0; k < pts.length; k++) { const p = pts[k], dx = x - p.x, dy = y - p.y; f += (p.r * p.r) / (dx * dx + dy * dy + 1); }
+          const core = ss(0.9, 1.05, f), halo = ss(0.45, 0.9, f) * 0.32;
+          const al = core + (1 - core) * halo;
+          d[i] = rgb[0]; d[i + 1] = rgb[1]; d[i + 2] = rgb[2]; d[i + 3] = al * 255;
+        }
+      }
+      ctx.putImageData(img, 0, 0);
+    };
+    const loop = (now) => {
+      raf = requestAnimationFrame(loop);
+      if (!live || now - last < 32) return;
+      last = now; draw(now);
+    };
+    const onMove = (e) => {
+      const r = c.getBoundingClientRect();
+      ptr.tx = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+      ptr.ty = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height));
+    };
+    resize(); draw(0);
+    window.addEventListener("resize", resize);
+    const io = new IntersectionObserver(([en]) => { live = en.isIntersecting; }, { threshold: 0 });
+    io.observe(c);
+    if (!reduce) { window.addEventListener("pointermove", onMove, { passive: true }); raf = requestAnimationFrame(loop); }
+    return () => { cancelAnimationFrame(raf); io.disconnect(); window.removeEventListener("resize", resize); window.removeEventListener("pointermove", onMove); };
+  }, [reduce]);
+  return <canvas ref={ref} className="liquid" aria-hidden="true" />;
+}
+
+/* The name ripples like liquid when the pointer or the scroll moves fast (SVG displacement, only while moving). */
+function useLiquidText(titleRef) {
+  const turb = useRef(null), disp = useRef(null);
+  const reduce = useReduced();
+  useEffect(() => {
+    if (reduce) return;
+    const el = titleRef.current;
+    let raf = 0, energy = 0, lx = 0, ly = 0, ls = window.scrollY, on = false, t0 = performance.now();
+    const onMove = (e) => { energy = Math.min(1, energy + Math.hypot(e.clientX - lx, e.clientY - ly) / 220); lx = e.clientX; ly = e.clientY; };
+    window.addEventListener("pointermove", onMove, { passive: true });
+    const loop = (now) => {
+      raf = requestAnimationFrame(loop);
+      const sy = window.scrollY; energy = Math.min(1, energy + Math.abs(sy - ls) / 140); ls = sy;
+      energy *= 0.94;
+      const want = energy > 0.04 && sy < window.innerHeight * 1.1;
+      if (want !== on) { on = want; el.style.filter = on ? "url(#liquid)" : "none"; }
+      if (on && disp.current && turb.current) {
+        disp.current.setAttribute("scale", String(Math.round(energy * 30)));
+        const t = (now - t0) / 1000;
+        turb.current.setAttribute("baseFrequency", `${(0.006 + Math.sin(t * 0.7) * 0.002).toFixed(4)} ${(0.018 + Math.cos(t * 0.9) * 0.004).toFixed(4)}`);
+      }
+    };
+    raf = requestAnimationFrame(loop);
+    return () => { cancelAnimationFrame(raf); window.removeEventListener("pointermove", onMove); el.style.filter = "none"; };
+  }, [reduce, titleRef]);
   return (
-    <motion.div className="m3d" style={{ x, y, scale, opacity }} aria-hidden="true">
-      <motion.div className="m3d-rot" style={{ rotateX: rx0, rotateY: ry }}>
-        <div className="lp-glow" />
-        <div className="lp">
-          <div className="lp-screen">
-            <div className="lp-bar"><i /><i /><i /><span>server.js</span></div>
-            <div className="lp-code">
-              <div className="lp-scroll">
-                {[...CODE_LINES, ...CODE_LINES].map((l, i) => (
-                  <p key={i} style={{ "--w": l[0], paddingLeft: l[1] * 12 }}><b className={l[2]} style={{ width: `${l[0]}%` }} /></p>
-                ))}
-              </div>
-            </div>
-          </div>
-          <div className="lp-base"><span /></div>
+    <svg width="0" height="0" style={{ position: "absolute" }} aria-hidden="true" focusable="false">
+      <filter id="liquid" x="-6%" y="-12%" width="112%" height="124%" colorInterpolationFilters="sRGB">
+        <feTurbulence ref={turb} type="fractalNoise" baseFrequency="0.006 0.018" numOctaves="2" seed="4" result="n" />
+        <feDisplacementMap ref={disp} in="SourceGraphic" in2="n" scale="0" xChannelSelector="R" yChannelSelector="G" />
+      </filter>
+    </svg>
+  );
+}
+
+/* ================= HERO ================= */
+function Hero({ ready = true }) {
+  const ref = useRef(null);
+  const title = useRef(null);
+  const reduce = useReduced();
+  const { scrollYProgress: sp } = useScroll({ target: ref, offset: ["start start", "end start"] });
+  const y = useTransform(sp, [0, 1], reduce ? [0, 0] : [0, -110]);
+  const o = useTransform(sp, [0, 0.75], reduce ? [1, 1] : [1, 0]);
+  const [go, setGo] = useState(false);
+  useEffect(() => { if (!ready) return; const t = setTimeout(() => setGo(true), 80); return () => clearTimeout(t); }, [ready]);
+  const filter = useLiquidText(title);
+  return (
+    <section id="home" ref={ref} className="hx">
+      <LiquidField />
+      {filter}
+      <motion.div className="hx-in wrap" style={{ y, opacity: o }}>
+        <div className="hx-top">
+          <span>Portfolio, 2026</span>
+          <span className="hx-open"><i className="led" /> Open to React JS &amp; MERN roles</span>
+          <span>Dubai, UAE</span>
         </div>
-        <div className="orbit o1"><i /></div>
-        <div className="orbit o2"><i /></div>
+        <h1 ref={title} className="hx-name" aria-label="Abiyouth Shalvin">
+          <HeadLines as="span" now={go} lines={["Abiyouth"]} delay={0.15} className="hx-l1" />
+          <HeadLines as="span" now={go} lines={["Shalvin"]} delay={0.32} className="hx-l2" />
+        </h1>
+        <div className="hx-bot">
+          <motion.p className="hx-role" initial={{ opacity: 0, y: 18 }} animate={go ? { opacity: 1, y: 0 } : { opacity: 0, y: 18 }} transition={{ delay: 0.8, duration: 0.8, ease: EASE }}>
+            Software Developer<br />MERN Stack Developer
+          </motion.p>
+          <Lines className="hx-p" delay={0.95} play={go}
+            text="I build complete, working web products with MongoDB, Express.js, React.js and Node.js. Responsive interfaces, clean REST APIs and secure JWT authentication, shipped from the first sketch to a live deploy." />
+          <motion.div className="hx-cta" initial={{ opacity: 0, y: 18 }} animate={go ? { opacity: 1, y: 0 } : { opacity: 0, y: 18 }} transition={{ delay: 1.25, duration: 0.8, ease: EASE }}>
+            <a className="btn primary" href="#projects"><span>View projects</span><b aria-hidden="true">↘</b></a>
+            <a className="btn ghost" href={RESUME} download="Abiyouth_Shalvin_Resume.pdf"><span>Résumé</span><b aria-hidden="true">↓</b></a>
+          </motion.div>
+        </div>
       </motion.div>
+      <a className="hx-scroll" href="#about" aria-label="Scroll down to About"><span>Scroll</span><i /></a>
+    </section>
+  );
+}
+
+/* ================= SECTION WRAPPER: liquid wave edge + one-by-one reveal ================= */
+const WAVE_A = "M0 120 C 330 8 1110 8 1440 120 L1440 121 L0 121 Z";
+const WAVE_B = "M0 120 C 330 120 1110 120 1440 120 L1440 121 L0 121 Z";
+function Reveal({ children, tone = "bg" }) {
+  const ref = useRef(null);
+  const reduce = useReduced();
+  const { scrollYProgress: p } = useScroll({ target: ref, offset: ["start end", "start 0.3"] });
+  const d = useTransform(p, [0, 1], reduce ? [WAVE_B, WAVE_B] : [WAVE_A, WAVE_B]);
+  return (
+    <div ref={ref} className={`rv rv-${tone} ${tone === "inv" ? "inv" : ""}`}>
+      <svg className="rv-wave" viewBox="0 0 1440 120" preserveAspectRatio="none" aria-hidden="true"><motion.path d={d} /></svg>
+      {children}
+    </div>
+  );
+}
+
+/* ================= TOP BAR + FULL-SCREEN MENU ================= */
+const pad2 = (n) => String(n).padStart(2, "0");
+function useClock() {
+  const [t, setT] = useState("");
+  useEffect(() => {
+    const f = () => { try { setT(new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Dubai" }).format(new Date())); } catch { setT(""); } };
+    f(); const i = setInterval(f, 20000); return () => clearInterval(i);
+  }, []);
+  return t;
+}
+const CURTAIN_FLAT = "M0 0 H100 V0 Q50 0 0 0 Z";
+const CURTAIN_MID = "M0 0 H100 V62 Q50 96 0 62 Z";
+const CURTAIN_FULL = "M0 0 H100 V100 Q50 100 0 100 Z";
+const curtain = {
+  c: { d: CURTAIN_FLAT, transition: { duration: 0.6, ease: [0.76, 0, 0.24, 1] } },
+  o: { d: [CURTAIN_FLAT, CURTAIN_MID, CURTAIN_FULL], transition: { duration: 0.85, ease: [0.76, 0, 0.24, 1], times: [0, 0.55, 1] } },
+};
+function Menu({ onClose, clock }) {
+  return (
+    <motion.div className="menu2 inv" initial="c" animate="o" exit="c" role="dialog" aria-label="Menu" variants={{ c: { transition: { duration: 0.6 } }, o: {} }}>
+      <svg className="m2-curtain" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><motion.path variants={curtain} /></svg>
+      <div className="m2-in wrap">
+        <nav className="m2-links" aria-label="Primary">
+          {NAV.map(([id, label], i) => (
+            <a key={id} href={`#${id}`} onClick={onClose}>
+              <motion.span className="m2-row" variants={{ c: { y: "105%" }, o: { y: 0, transition: { delay: 0.45 + i * 0.07, duration: 0.8, ease: EASE } } }}>
+                <small>{pad2(i + 1)}</small><span className="m2-t">{label}</span>
+              </motion.span>
+            </a>
+          ))}
+        </nav>
+        <motion.div className="m2-side" variants={{ c: { opacity: 0 }, o: { opacity: 1, transition: { delay: 0.9, duration: 0.6 } } }}>
+          <p><small>Say hello</small><a href={`mailto:${LINKS.email}`}>{LINKS.email}</a></p>
+          <p><small>Elsewhere</small><a href={LINKS.github} target="_blank" rel="noreferrer">GitHub ↗</a><a href={LINKS.linkedin} target="_blank" rel="noreferrer">LinkedIn ↗</a><a href={RESUME} download="Abiyouth_Shalvin_Resume.pdf">Résumé ↓</a></p>
+          <p><small>Local time</small><span>Dubai, UAE {clock && `· ${clock}`}</span></p>
+        </motion.div>
+      </div>
     </motion.div>
   );
 }
-const CODE_LINES = [
-  [46, 0, "b"], [30, 1, "v"], [58, 1, "c"], [38, 2, "b"], [64, 2, "v"], [24, 1, "c"], [52, 1, "b"], [34, 2, "c"],
-  [70, 2, "v"], [28, 1, "b"], [44, 0, "c"], [56, 1, "v"],
-];
 
-/* ================= navigation ================= */
 function Nav() {
   const [active, setActive] = useState("home");
   const [open, setOpen] = useState(false);
+  const [hidden, setHidden] = useState(false);
+  const [solid, setSolid] = useState(false);
+  const [theme, toggleTheme] = useTheme();
+  const clock = useClock();
+  const last = useRef(0);
   useEffect(() => {
     const on = () => {
-      const y = window.scrollY + window.innerHeight * 0.4;
+      const y = window.scrollY;
+      setSolid(y > 30);
+      setHidden(y > last.current && y > 260);
+      last.current = y;
+      const line = y + window.innerHeight * 0.4;
       let cur = "home";
-      SECTION_IDS.forEach((id) => { const el = document.getElementById(id); if (el && el.getBoundingClientRect().top + window.scrollY <= y) cur = id; });
+      SECTION_IDS.forEach((id) => { const el = document.getElementById(id); if (el && el.getBoundingClientRect().top + y <= line) cur = id; });
       setActive(cur === "process" ? "projects" : cur);
     };
     on();
@@ -496,37 +580,28 @@ function Nav() {
     window.addEventListener("keydown", esc);
     return () => { window.removeEventListener("keydown", esc); document.body.style.overflow = ""; };
   }, [open]);
+  const idx = Math.max(0, NAV.findIndex(([id]) => id === active));
   return (
     <>
-      <motion.header className="nav" initial={{ y: -80, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ duration: 0.9, ease: EASE, delay: 0.2 }}>
-        <a className="logo" href="#home" aria-label="Abiyouth Shalvin, home"><span className="logo-mark">A</span><b>Abiyouth</b></a>
-        <nav className="nav-links" aria-label="Primary">
-          {NAV.map(([id, label]) => (
-            <a key={id} href={`#${id}`} className={active === id ? "on" : ""} aria-current={active === id ? "true" : undefined}>
-              {active === id && <motion.span layoutId="navpill" className="nav-pill" transition={{ type: "spring", stiffness: 380, damping: 32 }} />}
-              <span className="nav-txt">{label}</span>
-            </a>
-          ))}
-        </nav>
-        <button className="burger" aria-label={open ? "Close menu" : "Open menu"} aria-expanded={open} onClick={() => setOpen(!open)}>
-          <i className={open ? "x" : ""} /><i className={open ? "x" : ""} />
-        </button>
-      </motion.header>
-      <AnimatePresence>
-        {open && (
-          <motion.div className="menu" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }}>
-            {NAV.map(([id, label], i) => (
-              <motion.a key={id} href={`#${id}`} onClick={() => setOpen(false)} initial={{ y: 30, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.05 * i + 0.05, duration: 0.5, ease: EASE }}>
-                <small>0{i + 1}</small>{label}
-              </motion.a>
-            ))}
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <header className={`topbar ${solid ? "solid" : ""} ${hidden && !open ? "hide" : ""} ${open ? "inv menu-open" : ""}`}>
+        <a className="tb-logo" href="#home" onClick={() => setOpen(false)} aria-label="Abiyouth Shalvin, home"><b>Abiyouth Shalvin</b><sup>®</sup></a>
+        <p className="tb-mid" aria-hidden="true"><span>{pad2(idx + 1)}</span><i />{NAV[idx][1]}</p>
+        <div className="tb-r">
+          <span className="tb-clock">Dubai {clock}</span>
+          <button className="theme-btn" onClick={toggleTheme} aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"} title={theme === "dark" ? "Light mode" : "Dark mode"}>
+            {theme === "dark"
+              ? <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2" /><path d="M12 2.5v2.3M12 19.2v2.3M2.5 12h2.3M19.2 12h2.3M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6" /></svg>
+              : <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7z" /></svg>}
+          </button>
+          <button className="tb-menu" onClick={() => setOpen(!open)} aria-expanded={open} aria-label={open ? "Close menu" : "Open menu"}>
+            <span>{open ? "Close" : "Menu"}</span><i /><i />
+          </button>
+        </div>
+      </header>
+      <AnimatePresence>{open && <Menu onClose={() => setOpen(false)} clock={clock} />}</AnimatePresence>
     </>
   );
 }
-
 
 /* ================= FIRST LOADING ANIMATION =================
    dot > letters fall out of it > name morphs into PORTFOLIO > subtitle > site */
@@ -608,95 +683,8 @@ const introWanted = () => {
   } catch { return true; }
 };
 
-/* ================= HERO: layered parallax ================= */
-function Floater({ scroll, d, cls = "", style, children }) {
-  const reduce = useReduced();
-  const y = useTransform(scroll, [0, 1], reduce ? [0, 0] : [0, -300 * d]);
-  const px = useTransform(mx, [-1, 1], reduce ? [0, 0] : [-40 * d, 40 * d]);   // opposite to the cursor
-  const py = useTransform(my, [-1, 1], reduce ? [0, 0] : [-28 * d, 28 * d]);
-  return (
-    <motion.div className={`floater ${cls}`} style={{ ...style, y }}>
-      <motion.div style={{ x: px, y: py }}>{children}</motion.div>
-    </motion.div>
-  );
-}
 
-const Cube = () => (
-  <div className="cube">{["f", "b", "r", "l", "t", "bt"].map((f) => <i key={f} className={f} />)}</div>
-);
 
-function Hero({ ready = true }) {
-  const ref = useRef(null);
-  const compact = useCompact();
-  const reduce = useReduced();
-  const { scrollYProgress: sp } = useScroll({ target: ref, offset: ["start start", "end start"] });
-  const gridY = useTransform(sp, [0, 1], reduce ? [0, 0] : [0, 90]);
-  const blobY = useTransform(sp, [0, 1], reduce ? [0, 0] : [0, 180]);
-  const blobX = useTransform(mx, [-1, 1], reduce ? [0, 0] : [50, -50]);
-  const typeY = useTransform(sp, [0, 1], reduce ? [0, 0] : [0, -140]);
-  const typeX = useTransform(mx, [-1, 1], reduce ? [0, 0] : [-30, 30]);
-  const contentY = useTransform(sp, [0, 0.7], reduce ? [0, 0] : [0, -90]);
-  const contentO = useTransform(sp, [0, 0.7], reduce ? [1, 1] : [1, 0]);
-  const fxO = useTransform(sp, [0, 0.8], reduce ? [1, 1] : [1, 0]);
-  const cueO = useTransform(sp, [0, 0.1], reduce ? [1, 1] : [1, 0]);
-  const [go, setGo] = useState(false);
-  useEffect(() => { if (!ready) return; const t = setTimeout(() => setGo(true), 80); return () => clearTimeout(t); }, [ready]);
-  return (
-    <section id="home" ref={ref} className="hero">
-      <div className="hero-pin">
-        <div className="hero-vig" />
-
-        <motion.div className="hero-fx" style={{ opacity: fxO }} aria-hidden="true">
-          {/* layer 1: far grid */}
-          <motion.div className="layer l-grid" style={{ y: gridY }} />
-          {/* layer 2: colour blobs */}
-          <motion.div className="layer l-blobs" style={{ y: blobY, x: blobX }}><i className="b1" /><i className="b2" /><i className="b3" /></motion.div>
-          {/* layer 3: giant outlined type */}
-          <motion.div className="layer l-type" style={{ y: typeY, x: typeX }}><span>MERN</span></motion.div>
-          {/* layer 4: floating objects at different depths */}
-          <div className="layer l-float">
-            <Floater scroll={sp} d={0.5} cls="f1" style={{ left: "8%", top: "22%" }}><div className="chip">{"</>"}</div></Floater>
-            <Floater scroll={sp} d={1.4} cls="f2" style={{ left: "46%", top: "14%" }}><Cube /></Floater>
-            <Floater scroll={sp} d={0.8} cls="f3" style={{ left: "58%", top: "70%" }}><div className="ring" /></Floater>
-            <Floater scroll={sp} d={1.1} cls="f4" style={{ left: "5%", top: "68%" }}><div className="chip alt">JWT</div></Floater>
-            <Floater scroll={sp} d={0.35} cls="f5" style={{ left: "36%", top: "82%" }}><div className="dotp" /></Floater>
-            {!compact && <>
-              <Floater scroll={sp} d={1.7} cls="f6" style={{ left: "88%", top: "12%" }}><div className="chip">{"{ }"}</div></Floater>
-              <Floater scroll={sp} d={0.9} cls="f7" style={{ left: "78%", top: "78%" }}><Cube /></Floater>
-              <Floater scroll={sp} d={0.6} cls="f8" style={{ left: "26%", top: "10%" }}><div className="chip alt">API</div></Floater>
-              <Floater scroll={sp} d={1.25} cls="f9" style={{ left: "92%", top: "52%" }}><div className="ring sm" /></Floater>
-              <Floater scroll={sp} d={0.45} cls="f10" style={{ left: "16%", top: "46%" }}><div className="dotp b" /></Floater>
-            </>}
-          </div>
-        </motion.div>
-
-        <motion.div className="hero-in wrap" style={{ y: contentY, opacity: contentO }}>
-          <motion.p className="pill" initial={{ opacity: 0, y: 16 }} animate={go ? { opacity: 1, y: 0 } : { opacity: 0, y: 16 }} transition={{ delay: 0.4, duration: 0.8, ease: EASE }}>
-            <i className="led" /> Open to React JS &amp; MERN roles · Dubai, UAE
-          </motion.p>
-          <h1 className="hero-h" aria-label="Hi, I'm Abiyouth Shalvin">
-            <HeadLines as="span" now={go} lines={["Hi, I'm"]} delay={0.5} className="h-sm" />
-            <HeadLines as="span" now={go} lines={["Abiyouth", "Shalvin"]} delay={0.65} className="h-big grad" />
-          </h1>
-          <motion.p className="hero-sub" initial={{ opacity: 0, y: 20 }} animate={go ? { opacity: 1, y: 0 } : { opacity: 0, y: 20 }} transition={{ delay: 1.1, duration: 0.8, ease: EASE }}>
-            Software Developer <span>|</span> MERN Stack Developer
-          </motion.p>
-          <Lines className="hero-p" delay={1.2} play={go}
-            text="I build complete, working web products with MongoDB, Express.js, React.js and Node.js. Responsive interfaces, clean REST APIs and secure JWT authentication, shipped from the first sketch to a live deploy." />
-          <motion.div className="cta" initial={{ opacity: 0, y: 24 }} animate={go ? { opacity: 1, y: 0 } : { opacity: 0, y: 24 }} transition={{ delay: 1.7, duration: 0.8, ease: EASE }}>
-            <Magnetic><a className="btn primary" href="#projects">View My Projects <span aria-hidden="true">→</span></a></Magnetic>
-            <Magnetic><a className="btn glass" href={RESUME} download="Abiyouth_Shalvin_Resume.pdf">Download Resume <span aria-hidden="true">↓</span></a></Magnetic>
-            <Magnetic><a className="btn ghost" href="#contact">Contact Me</a></Magnetic>
-          </motion.div>
-        </motion.div>
-
-        <motion.a className="scroll-cue" href="#about" aria-label="Scroll down to About" style={{ opacity: cueO }}>
-          <span className="mouse"><i /></span><small>Scroll</small>
-        </motion.a>
-      </div>
-    </section>
-  );
-}
 
 /* ================= SIDEWAYS TEXT ================= */
 function Sideways() {
@@ -760,7 +748,7 @@ function About() {
           <div className="pin-block b1">
             <Lines as="p" className="lead" text="MERN Stack Developer who turns ideas into complete, working products." />
             <Lines className="body" delay={0.1} text="I build responsive full-stack apps with MongoDB, Express.js, React.js and Node.js, plus MySQL, with clean REST APIs and secure authentication. I care about the details users feel: fast pages, clear states and layouts that hold up on every screen." />
-            <Lines className="body" delay={0.15} text="I completed a Diploma and a B.E. in Computer Science, then a MERN stack course at Naresh IT in Hyderabad. Since September 2025 I have been building React interfaces at Adot Publishing Service in Chennai, and I am now based in Dubai." />
+            <Lines className="body" delay={0.15} text="I completed a Diploma and a B.E. in Computer Science, then a MERN stack course at Naresh IT in Hyderabad. From September 2025 to October 2026 I built React interfaces at Adot Publishing Service in Chennai, and I am now based in Dubai." />
             <motion.div {...reveal(1)}>
               <Tilt className="photo-card" max={7} zoom={1.03}>
                 <img src={PHOTO} alt="Portrait of Abiyouth Shalvin" loading="lazy" />
@@ -1105,7 +1093,7 @@ function StageDesign({ p }) {
         <div className="wf-cards">{[0, 1, 2].map((i) => <div key={i} style={{ opacity: ramp(p, 0.22 + i * 0.07, 0.38 + i * 0.07) }} />)}</div>
       </div>
       <div className="tokens" style={{ opacity: ramp(p, 0.5, 0.75) }}>
-        <span style={{ background: "#10b981" }} /><span style={{ background: "#059669" }} /><span style={{ background: "#6ee7b7" }} />
+        <span style={{ background: "#2563EB" }} /><span style={{ background: "#7C3AED" }} /><span style={{ background: "#60A5FA" }} />
         <b>Aa</b><small>Type · spacing · colour</small>
       </div>
     </div>
@@ -1306,7 +1294,6 @@ function Contact() {
   };
   return (
     <section id="contact" ref={ref} className="sec contact" onPointerMove={move}>
-      <div className="c-glow" aria-hidden="true" />
       <div className="wrap">
         <Eyebrow n="06">Contact</Eyebrow>
         <HeadLines className="sec-h big" lines={["Let's build", "something."]} />
@@ -1345,22 +1332,17 @@ export default function App() {
   return (
     <MotionConfig reducedMotion="user">
       {intro && <Intro onDone={finishIntro} />}
-      <div className="bg" aria-hidden="true" />
-      <Particles />
-      <Spotlight />
-      <Cursor />
       <ProgressBar />
       <Nav />
-      <Model3D />
       <main>
         <Hero ready={!intro} />
         <Sideways />
-        <About />
-        <Skills />
-        <Experience />
-        <Projects />
-        <Process />
-        <Contact />
+        <Reveal tone="alt"><About /></Reveal>
+        <Reveal tone="inv"><Skills /></Reveal>
+        <Reveal tone="bg"><Experience /></Reveal>
+        <Reveal tone="alt"><Projects /></Reveal>
+        <Reveal tone="inv"><Process /></Reveal>
+        <Reveal tone="bg"><Contact /></Reveal>
       </main>
       <footer className="foot">
         <div className="wrap foot-in">
