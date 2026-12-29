@@ -77,6 +77,19 @@ const PROJECTS = [
   },
 ];
 
+PROJECTS.forEach((p) => { p.slug = p.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""); });
+
+/* Optional case-study story. Fill in any of the three in your own words and that section appears on the project's page.
+   Leave "" to hide it (nothing is made up for you). */
+const STORY = {
+  "Sanishsoft Company Website": { problem: "", build: "", result: "" },
+  "SayuTech Business Website": { problem: "", build: "", result: "" },
+  "Chennai Company Website": { problem: "", build: "", result: "" },
+  "Movie Ticket Booking Application": { problem: "", build: "", result: "" },
+  "E-commerce Application": { problem: "", build: "", result: "" },
+  "Hospital Token Management System": { problem: "", build: "", result: "" },
+};
+
 const EXPERIENCE = [
   {
     role: "React JS Developer",
@@ -462,6 +475,7 @@ function Hero({ ready = true }) {
   const [go, setGo] = useState(false);
   useEffect(() => { if (!ready) return; const t = setTimeout(() => setGo(true), 80); return () => clearTimeout(t); }, [ready]);
   const filter = useLiquidText(title);
+  useWeightField(title);
   return (
     <section id="home" ref={ref} className="hx">
       <LiquidField />
@@ -473,8 +487,8 @@ function Hero({ ready = true }) {
           <span>Dubai, UAE</span>
         </div>
         <h1 ref={title} className="hx-name" aria-label="Abiyouth Shalvin">
-          <HeadLines as="span" now={go} lines={["Abiyouth"]} delay={0.15} className="hx-l1" />
-          <HeadLines as="span" now={go} lines={["Shalvin"]} delay={0.32} className="hx-l2" />
+          <HeadLines as="span" now={go} lines={[<WLetters key="a" text="Abiyouth" />]} delay={0.15} className="hx-l1" />
+          <HeadLines as="span" now={go} lines={[<WLetters key="s" text="Shalvin" />]} delay={0.32} className="hx-l2" />
         </h1>
         <div className="hx-bot">
           <motion.p className="hx-role" initial={{ opacity: 0, y: 18 }} animate={go ? { opacity: 1, y: 0 } : { opacity: 0, y: 18 }} transition={{ delay: 0.8, duration: 0.8, ease: EASE }}>
@@ -502,7 +516,7 @@ function Reveal({ children, tone = "bg" }) {
   const { scrollYProgress: p } = useScroll({ target: ref, offset: ["start end", "start 0.3"] });
   const d = useTransform(p, [0, 1], reduce ? [WAVE_B, WAVE_B] : [WAVE_A, WAVE_B]);
   return (
-    <div ref={ref} className={`rv rv-${tone} ${tone === "inv" ? "inv" : ""}`}>
+    <div ref={ref} className="rv">
       <svg className="rv-wave" viewBox="0 0 1440 120" preserveAspectRatio="none" aria-hidden="true"><motion.path d={d} /></svg>
       {children}
     </div>
@@ -528,7 +542,7 @@ const curtain = {
 };
 function Menu({ onClose, clock }) {
   return (
-    <motion.div className="menu2 inv" initial="c" animate="o" exit="c" role="dialog" aria-label="Menu" variants={{ c: { transition: { duration: 0.6 } }, o: {} }}>
+    <motion.div className="menu2" initial="c" animate="o" exit="c" role="dialog" aria-label="Menu" variants={{ c: { transition: { duration: 0.6 } }, o: {} }}>
       <svg className="m2-curtain" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><motion.path variants={curtain} /></svg>
       <div className="m2-in wrap">
         <nav className="m2-links" aria-label="Primary">
@@ -583,15 +597,17 @@ function Nav() {
   const idx = Math.max(0, NAV.findIndex(([id]) => id === active));
   return (
     <>
-      <header className={`topbar ${solid ? "solid" : ""} ${hidden && !open ? "hide" : ""} ${open ? "inv menu-open" : ""}`}>
+      <header className={`topbar ${solid ? "solid" : ""} ${hidden && !open ? "hide" : ""} ${open ? "menu-open" : ""}`}>
         <a className="tb-logo" href="#home" onClick={() => setOpen(false)} aria-label="Abiyouth Shalvin, home"><b>Abiyouth Shalvin</b><sup>®</sup></a>
         <p className="tb-mid" aria-hidden="true"><span>{pad2(idx + 1)}</span><i />{NAV[idx][1]}</p>
         <div className="tb-r">
           <span className="tb-clock">Dubai {clock}</span>
-          <button className="theme-btn" onClick={toggleTheme} aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"} title={theme === "dark" ? "Light mode" : "Dark mode"}>
-            {theme === "dark"
-              ? <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2" /><path d="M12 2.5v2.3M12 19.2v2.3M2.5 12h2.3M19.2 12h2.3M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6" /></svg>
-              : <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7z" /></svg>}
+          <button className="tswitch" role="switch" aria-checked={theme === "dark"} onClick={toggleTheme} aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"} title={theme === "dark" ? "Light mode" : "Dark mode"}>
+            <span className="ts-knob">
+              {theme === "dark"
+                ? <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7z" /></svg>
+                : <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2.5v2.3M12 19.2v2.3M2.5 12h2.3M19.2 12h2.3M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6" /></svg>}
+            </span>
           </button>
           <button className="tb-menu" onClick={() => setOpen(!open)} aria-expanded={open} aria-label={open ? "Close menu" : "Open menu"}>
             <span>{open ? "Close" : "Menu"}</span><i /><i />
@@ -747,12 +763,10 @@ function About() {
         <div className="pin-right">
           <div className="pin-block b1">
             <Lines as="p" className="lead" text="MERN Stack Developer who turns ideas into complete, working products." />
-            <Lines className="body" delay={0.1} text="I build responsive full-stack apps with MongoDB, Express.js, React.js and Node.js, plus MySQL, with clean REST APIs and secure authentication. I care about the details users feel: fast pages, clear states and layouts that hold up on every screen." />
-            <Lines className="body" delay={0.15} text="I completed a Diploma and a B.E. in Computer Science, then a MERN stack course at Naresh IT in Hyderabad. From September 2025 to October 2026 I built React interfaces at Adot Publishing Service in Chennai, and I am now based in Dubai." />
+            <FillText className="body" text="I build responsive full-stack apps with MongoDB, Express.js, React.js and Node.js, plus MySQL, with clean REST APIs and secure authentication. I care about the details users feel: fast pages, clear states and layouts that hold up on every screen." />
+            <FillText className="body" text="I completed a Diploma and a B.E. in Computer Science, then a MERN stack course at Naresh IT in Hyderabad. From September 2025 to October 2026 I built React interfaces at Adot Publishing Service in Chennai, and I am now based in Dubai." />
             <motion.div {...reveal(1)}>
-              <Tilt className="photo-card" max={7} zoom={1.03}>
-                <img src={PHOTO} alt="Portrait of Abiyouth Shalvin" loading="lazy" />
-              </Tilt>
+              <LiquidPhoto src={PHOTO} alt="Portrait of Abiyouth Shalvin" />
             </motion.div>
           </div>
 
@@ -969,6 +983,7 @@ function ProjectCard({ p, active }) {
         <div className="p-links">
           {p.live && <a className="btn primary sm" href={p.live} target="_blank" rel="noreferrer" tabIndex={active ? 0 : -1}>Live demo ↗</a>}
           {p.code && <a className="btn glass sm" href={p.code} target="_blank" rel="noreferrer" tabIndex={active ? 0 : -1}>GitHub ↗</a>}
+          <a className="btn ghost sm" href={`#/project/${p.slug}`} tabIndex={active ? 0 : -1}>Case study →</a>
         </div>
       </div>
       <span className="p-floor" aria-hidden="true" />
@@ -976,42 +991,105 @@ function ProjectCard({ p, active }) {
   );
 }
 
-function Projects() {
-  const [idx, setIdx] = useState(0);
-  const n = PROJECTS.length;
-  const go = (d) => setIdx((i) => clamp(i + d, 0, n - 1));
-  const { dx, dragging, bind } = useDrag(go, 60);
-  const ref = useRef(null);
-  const reduce = useReduced();
-  const { scrollYProgress: sp } = useScroll({ target: ref, offset: ["start end", "end start"] });
-  const bgX = useTransform(sp, [0, 1], reduce ? [0, 0] : [300, -1000]);
-  const onKey = (e) => { if (e.key === "ArrowRight") { e.preventDefault(); go(1); } if (e.key === "ArrowLeft") { e.preventDefault(); go(-1); } };
+/* ===== project index: hover a row and a rippling preview follows the pointer ===== */
+function ProjectIndex() {
+  const theme = useThemeName();
+  const fine = useMedia("(hover: hover) and (pointer: fine)");
+  const [hov, setHov] = useState(-1);
+  const last = useRef(0);
+  const pv = useRef(null);
+  const energy = useRef(0);
+  const P = useRef({ x: 0, y: 0, tx: 0, ty: 0 });
+  if (hov >= 0) last.current = hov;
+  useEffect(() => {
+    if (!fine || hov < 0) return undefined;
+    let raf = 0;
+    const loop = () => {
+      const q = P.current, dx = q.tx - q.x, dy = q.ty - q.y;
+      q.x += dx * 0.14; q.y += dy * 0.14;
+      energy.current = Math.min(1, Math.hypot(dx, dy) / 90);
+      if (pv.current) pv.current.style.transform = `translate3d(${q.x}px, ${q.y}px, 0) translate(-50%, -50%) rotate(${clamp(dx / 45, -1, 1) * 7}deg)`;
+      raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, [fine, hov >= 0]);
+  const art = makeArt(PROJECTS[last.current], last.current, theme);
+  const enter = (i, e) => { const q = P.current; if (hov < 0) { q.x = q.tx = e.clientX; q.y = q.ty = e.clientY; } setHov(i); };
+  const move = (e) => { P.current.tx = e.clientX; P.current.ty = e.clientY; };
   return (
-    <section id="projects" ref={ref} className="sec projects">
-      <motion.div className="bg-word" style={{ x: bgX }} aria-hidden="true">PROJECTS · PROJECTS</motion.div>
-      <div className="wrap">
-        <Eyebrow n="04">Featured projects</Eyebrow>
-        <HeadLines className="sec-h" lines={["Things I have", "shipped."]} />
-      </div>
-      <div className="fs" style={{ "--i": idx, "--d": dx }} role="group" aria-roledescription="carousel" aria-label="Featured projects">
-        <div className="fs-frame" aria-hidden="true"><i /><i /><i /><i /><span>{String(idx + 1).padStart(2, "0")} / {String(n).padStart(2, "0")}</span></div>
-        <div className="fs-view" tabIndex={0} onKeyDown={onKey} {...bind}>
-          <div className={`fs-track ${dragging ? "drag" : ""}`}>
-            {PROJECTS.map((p, i) => (
-              <div key={p.title} className={`fs-item ${i === idx ? "on" : ""}`} onClick={() => i !== idx && setIdx(i)}
-                aria-label={`${i + 1} of ${n}`}
-                ref={(el) => { if (el) { if (i === idx) el.removeAttribute("inert"); else el.setAttribute("inert", ""); } }}>
-                <ProjectCard p={p} active={i === idx} />
-              </div>
-            ))}
+    <div className="wrap pi">
+      <p className="eyebrow"><span>All</span><i />Project index</p>
+      <ul className="pi-list" onPointerMove={fine ? move : undefined} onPointerLeave={() => setHov(-1)}>
+        {PROJECTS.map((p, i) => (
+          <li key={p.slug}>
+            <a className={`pi-row ${hov === i ? "on" : ""}`} href={`#/project/${p.slug}`} onPointerEnter={fine ? (e) => enter(i, e) : undefined} onFocus={() => setHov(i)} onBlur={() => setHov(-1)}>
+              <small>{String(i + 1).padStart(2, "0")}</small>
+              <b>{p.title}</b>
+              <em>{p.stack.slice(0, 3).join(" · ")}</em>
+              <i aria-hidden="true">↗</i>
+            </a>
+          </li>
+        ))}
+      </ul>
+      {fine && (
+        <div ref={pv} className={`fp ${hov >= 0 ? "on" : ""}`} aria-hidden="true">
+          <LiquidCanvas source={SHOTS[PROJECTS[last.current].title]?.img || art} className="fp-cv" energyRef={energy} active={hov >= 0} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ===== projects: pinned section that slides sideways as you scroll (native swipe on phones / short screens) ===== */
+function Projects() {
+  const n = PROJECTS.length;
+  const reduce = useReduced();
+  const small = useMedia("(max-width: 900px), (pointer: coarse), (max-height: 700px)");
+  const native = small || reduce;
+  const pin = useRef(null), track = useRef(null);
+  const [dist, setDist] = useState(0);
+  useEffect(() => {
+    if (native) return undefined;
+    const m = () => { const t = track.current; if (t) setDist(Math.max(0, t.scrollWidth - window.innerWidth)); };
+    m();
+    const ro = new ResizeObserver(m);
+    if (track.current) ro.observe(track.current);
+    window.addEventListener("resize", m);
+    document.fonts?.ready.then(m);
+    const t = setTimeout(m, 600);
+    return () => { ro.disconnect(); window.removeEventListener("resize", m); clearTimeout(t); };
+  }, [native]);
+  const { scrollYProgress: p } = useScroll({ target: pin, offset: ["start start", "end end"] });
+  const x = useTransform(p, [0, 1], [0, -dist]);
+  const bar = useTransform(p, [0, 1], [0, 1]);
+  const head = (
+    <div className="wrap hs-head">
+      <Eyebrow n="04">Featured projects</Eyebrow>
+      <HeadLines className="sec-h sm" lines={["Things I have", "shipped."]} />
+    </div>
+  );
+  return (
+    <section id="projects" className="sec projects">
+      {native ? (
+        <>
+          {head}
+          <div className="hs-native" role="group" aria-label="Featured projects">
+            {PROJECTS.map((pr) => <div className="hs-card" key={pr.slug}><ProjectCard p={pr} active /></div>)}
+          </div>
+        </>
+      ) : (
+        <div ref={pin} className="hs-pin" style={{ height: `calc(100svh + ${dist}px)` }}>
+          <div className="hs-sticky">
+            {head}
+            <motion.div ref={track} className="hs-track" style={{ x }}>
+              {PROJECTS.map((pr) => <div className="hs-card" key={pr.slug}><ProjectCard p={pr} active /></div>)}
+            </motion.div>
+            <div className="hs-bar" aria-hidden="true"><motion.i style={{ scaleX: bar }} /><span>Scroll →</span></div>
           </div>
         </div>
-      </div>
-      <div className="car-ctl">
-        <button className="arrow" aria-label="Previous project" onClick={() => go(-1)} disabled={idx === 0}>←</button>
-        <div className="dots">{PROJECTS.map((p, i) => <button key={p.title} className={i === idx ? "on" : ""} aria-label={`Show ${p.title}`} onClick={() => setIdx(i)} />)}</div>
-        <button className="arrow" aria-label="Next project" onClick={() => go(1)} disabled={idx === n - 1}>→</button>
-      </div>
+      )}
+      <ProjectIndex />
     </section>
   );
 }
@@ -1318,6 +1396,403 @@ function Contact() {
   );
 }
 
+/* ================= THEME NAME (for canvases that need to know) ================= */
+function useThemeName() {
+  const [t, setT] = useState(() => document.documentElement.dataset.theme || "light");
+  useEffect(() => {
+    const mo = new MutationObserver(() => setT(document.documentElement.dataset.theme || "light"));
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    return () => mo.disconnect();
+  }, []);
+  return t;
+}
+
+/* ================= LIQUID CANVAS: WebGL image with a water ripple =================
+   source: an image URL or a <canvas>. hover mode (default): ripples spread from the pointer.
+   energyRef + active: ripples driven by an external 0..1 value (used by the floating preview). */
+const GL_VERT = "attribute vec2 p; varying vec2 vUv; void main(){ vUv = p * 0.5 + 0.5; gl_Position = vec4(p, 0.0, 1.0); }";
+const GL_FRAG = `precision mediump float;
+varying vec2 vUv; uniform sampler2D uTex; uniform vec2 uScale; uniform vec2 uMouse; uniform float uStr; uniform float uTime; uniform float uAspect;
+void main(){
+  vec2 uv = vUv; vec2 d = uv - uMouse; d.x *= uAspect; float r = length(d);
+  float wave = sin(r * 34.0 - uTime * 5.5) * exp(-r * 3.0) * uStr;
+  vec2 dir = d / (r + 0.0001);
+  vec2 off = dir * wave * 0.045; off.x /= uAspect;
+  off += vec2(sin(uv.y * 10.0 + uTime * 2.0), cos(uv.x * 10.0 + uTime * 2.3)) * 0.005 * uStr;
+  vec2 q = (uv + off - 0.5) * uScale + 0.5;
+  vec2 ca = dir * 0.008 * uStr; ca.x /= uAspect;
+  vec4 c = texture2D(uTex, q);
+  gl_FragColor = vec4(texture2D(uTex, q + ca).r, c.g, texture2D(uTex, q - ca).b, 1.0);
+}`;
+
+function LiquidCanvas({ source, className = "", alt = "", energyRef = null, active = false }) {
+  const cv = useRef(null);
+  const fb = useRef(null);
+  const S = useRef(null);
+  const [fallback, setFallback] = useState(false);
+  const reduce = useReduced();
+
+  useEffect(() => {
+    const c = cv.current;
+    const gl = c.getContext("webgl", { alpha: false, antialias: false });
+    if (!gl) { setFallback(true); return undefined; }
+    const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; };
+    const prog = gl.createProgram();
+    gl.attachShader(prog, sh(gl.VERTEX_SHADER, GL_VERT));
+    gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, GL_FRAG));
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) { setFallback(true); return undefined; }
+    gl.useProgram(prog);
+    const buf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    const loc = gl.getAttribLocation(prog, "p");
+    gl.enableVertexAttribArray(loc);
+    gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+    const U = (n) => gl.getUniformLocation(prog, n);
+    const u = { tex: U("uTex"), scale: U("uScale"), mouse: U("uMouse"), str: U("uStr"), time: U("uTime"), aspect: U("uAspect") };
+    const tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+    const st = { gl, ia: 1, has: false, mx: 0.5, my: 0.5, tx: 0.5, ty: 0.5, str: 0, hover: false, speed: 0, raf: 0, active: false, t0: performance.now() };
+    S.current = st;
+    const draw = () => {
+      if (!st.has) return;
+      const w = c.width, h = c.height, ca = w / h;
+      const sc = ca > st.ia ? [1, st.ia / ca] : [ca / st.ia, 1];
+      gl.uniform1i(u.tex, 0);
+      gl.uniform2f(u.scale, sc[0], sc[1]);
+      gl.uniform2f(u.mouse, st.mx, st.my);
+      gl.uniform1f(u.str, st.str);
+      gl.uniform1f(u.time, (performance.now() - st.t0) / 1000);
+      gl.uniform1f(u.aspect, ca);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    };
+    const frame = () => {
+      st.raf = 0;
+      const e = energyRef ? energyRef.current : 0;
+      const target = st.hover ? 0.55 + Math.min(0.9, st.speed) : st.active ? 0.25 + Math.min(1, e) * 0.9 : 0;
+      st.str += (target - st.str) * 0.12;
+      st.mx += (st.tx - st.mx) * 0.2; st.my += (st.ty - st.my) * 0.2;
+      st.speed *= 0.9;
+      draw();
+      if (st.hover || st.active || st.str > 0.004) st.raf = requestAnimationFrame(frame);
+    };
+    st.kick = () => { if (!st.raf) st.raf = requestAnimationFrame(frame); };
+    st.draw = draw;
+    st.upload = (src) => {
+      const w = src.naturalWidth || src.width, h = src.naturalHeight || src.height;
+      if (!w || !h) return;
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
+      st.ia = w / h; st.has = true; draw();
+    };
+    const size = () => {
+      const r = c.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      c.width = Math.max(2, Math.round(r.width * dpr)); c.height = Math.max(2, Math.round(r.height * dpr));
+      gl.viewport(0, 0, c.width, c.height); draw();
+    };
+    size();
+    const ro = new ResizeObserver(size); ro.observe(c);
+    const move = (e) => {
+      const r = c.getBoundingClientRect();
+      const nx = (e.clientX - r.left) / r.width, ny = 1 - (e.clientY - r.top) / r.height;
+      st.speed = Math.min(1, st.speed + Math.hypot(nx - st.tx, ny - st.ty) * 6);
+      st.tx = nx; st.ty = ny; st.hover = true; st.kick();
+    };
+    const leave = () => { st.hover = false; st.kick(); };
+    if (!reduce) { c.addEventListener("pointermove", move); c.addEventListener("pointerleave", leave); }
+    return () => { ro.disconnect(); c.removeEventListener("pointermove", move); c.removeEventListener("pointerleave", leave); cancelAnimationFrame(st.raf); S.current = null; };
+  }, [reduce, energyRef]);
+
+  useEffect(() => { const st = S.current; if (st) { st.active = active && !reduce; if (st.active) st.kick(); } }, [active, reduce]);
+
+  useEffect(() => {
+    let dead = false;
+    const apply = (src) => {
+      const st = S.current;
+      if (st) st.upload(src);
+      else if (fb.current) { // 2D fallback: draw "cover"
+        const c = fb.current, g = c.getContext("2d"), w = src.naturalWidth || src.width, h = src.naturalHeight || src.height;
+        const r = c.getBoundingClientRect(); c.width = r.width; c.height = r.height;
+        const s = Math.max(c.width / w, c.height / h);
+        g.drawImage(src, (c.width - w * s) / 2, (c.height - h * s) / 2, w * s, h * s);
+      }
+    };
+    if (typeof source === "string") {
+      const im = new Image(); if (/^https?:\/\//.test(source) && !source.startsWith(location.origin)) im.crossOrigin = "anonymous";
+      im.onload = () => { if (!dead) apply(im); };
+      im.src = source;
+    } else if (source) apply(source);
+    return () => { dead = true; };
+  }, [source, fallback]);
+
+  if (fallback) return <canvas ref={fb} className={className} role="img" aria-label={alt} />;
+  return <canvas ref={cv} className={className} role="img" aria-label={alt} />;
+}
+
+/* A drawn "poster" for a project (used until you add a real screenshot in SHOTS). */
+const artCache = new Map();
+function makeArt(p, i, theme) {
+  const key = `${p.slug}-${theme}`;
+  if (artCache.has(key)) return artCache.get(key);
+  const W = 900, H = 580;
+  const c = document.createElement("canvas"); c.width = W; c.height = H;
+  const g = c.getContext("2d");
+  const dark = theme === "dark";
+  const bg = dark ? "#0A0A0A" : "#F7F7F7", ink = dark ? "#FFFFFF" : "#000000", mute = dark ? "#A3A3A3" : "#555555", acc = dark ? "#6F86FF" : "#1D3BFF", line = dark ? "rgba(255,255,255,0.2)" : "rgba(0,0,0,0.18)";
+  const serif = '"Instrument Serif", Georgia, serif', mono = '"JetBrains Mono", ui-monospace, monospace';
+  g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  g.fillStyle = line; g.fillRect(0, 56, W, 2);
+  g.lineWidth = 2.5; g.strokeStyle = mute;
+  [0, 1, 2].forEach((k) => { g.beginPath(); g.arc(36 + k * 24, 29, 7, 0, Math.PI * 2); g.stroke(); });
+  let host = "local project"; try { if (p.live) host = new URL(p.live).host; } catch { /* keep default */ }
+  g.fillStyle = mute; g.font = `500 18px ${mono}`; g.textBaseline = "middle"; g.fillText(host, 140, 29);
+  g.textAlign = "right"; g.font = `italic 400 330px ${serif}`; g.textBaseline = "alphabetic";
+  g.strokeStyle = acc; g.lineWidth = 3; g.globalAlpha = 0.55; g.strokeText(String(i + 1).padStart(2, "0"), W - 36, H - 40); g.globalAlpha = 1;
+  g.textAlign = "left"; g.fillStyle = ink; g.font = `400 70px ${serif}`;
+  const words = p.title.split(" "), lines = []; let cur = "";
+  words.forEach((w) => { const t = cur ? `${cur} ${w}` : w; if (g.measureText(t).width > W - 120 && cur) { lines.push(cur); cur = w; } else cur = t; });
+  lines.push(cur);
+  lines.slice(0, 3).forEach((l, k) => g.fillText(l, 56, 170 + k * 74));
+  const ty = 170 + Math.min(lines.length, 3) * 74;
+  g.fillStyle = acc; g.fillRect(56, ty - 22, 72, 7);
+  g.font = `500 19px ${mono}`; g.textBaseline = "middle";
+  let x = 56, y = H - 120;
+  p.stack.slice(0, 6).forEach((s) => {
+    const w = g.measureText(s).width + 32;
+    if (x + w > W - 56) { x = 56; y += 50; }
+    g.strokeStyle = line; g.lineWidth = 2; g.beginPath(); g.roundRect ? g.roundRect(x, y - 19, w, 38, 19) : g.rect(x, y - 19, w, 38); g.stroke();
+    g.fillStyle = ink; g.fillText(s, x + 16, y + 1); x += w + 10;
+  });
+  artCache.set(key, c);
+  return c;
+}
+
+/* ================= PHOTO in a melting blob + ripple ================= */
+function LiquidPhoto({ src, alt }) {
+  const ref = useRef(null);
+  const reduce = useReduced();
+  const coarse = useMedia("(pointer: coarse)");
+  useEffect(() => {
+    if (reduce || coarse) return undefined;
+    const el = ref.current;
+    let raf = 0, x = 0, y = 0, tx = 0, ty = 0, live = false;
+    const io = new IntersectionObserver(([en]) => { live = en.isIntersecting; if (live && !raf) raf = requestAnimationFrame(loop); });
+    const onMove = (e) => {
+      const r = el.getBoundingClientRect();
+      tx = clamp((e.clientX - (r.left + r.width / 2)) / (window.innerWidth * 0.5), -1, 1);
+      ty = clamp((e.clientY - (r.top + r.height / 2)) / (window.innerHeight * 0.5), -1, 1);
+    };
+    function loop() {
+      raf = 0;
+      x += (tx - x) * 0.07; y += (ty - y) * 0.07;
+      el.style.setProperty("--bx", `${(x * 26).toFixed(2)}px`);
+      el.style.setProperty("--by", `${(y * 20).toFixed(2)}px`);
+      el.style.setProperty("--br", `${(x * 4).toFixed(2)}deg`);
+      if (live) raf = requestAnimationFrame(loop);
+    }
+    io.observe(el);
+    window.addEventListener("pointermove", onMove, { passive: true });
+    return () => { cancelAnimationFrame(raf); io.disconnect(); window.removeEventListener("pointermove", onMove); };
+  }, [reduce, coarse]);
+  return (
+    <div ref={ref} className="blob-wrap">
+      <div className="blob">
+        <LiquidCanvas source={src} alt={alt} className="blob-cv" />
+      </div>
+    </div>
+  );
+}
+
+/* ================= TEXT THAT FILLS AS YOU SCROLL ================= */
+function FillWord({ p, a, b, children }) {
+  const o = useTransform(p, [a, b], [0.16, 1]);
+  return <><motion.span className="ff-w" style={{ opacity: o }} aria-hidden="true">{children}</motion.span>{" "}</>;
+}
+function FillText({ text, className = "" }) {
+  const ref = useRef(null);
+  const reduce = useReduced();
+  const { scrollYProgress: p } = useScroll({ target: ref, offset: ["start 0.92", "end 0.5"] });
+  const words = text.split(" "), n = words.length;
+  if (reduce) return <p className={`ff ${className}`}>{text}</p>;
+  return (
+    <p ref={ref} className={`ff ${className}`} aria-label={text}>
+      {words.map((w, i) => <FillWord key={i} p={p} a={(i / n) * 0.82} b={(i / n) * 0.82 + 0.18}>{w}</FillWord>)}
+    </p>
+  );
+}
+
+/* ================= HERO NAME: letters get heavier near the pointer ================= */
+function WLetters({ text }) {
+  return <span className="wl-wrap" aria-hidden="true">{[...text].map((ch, i) => <span className="wl" key={i}>{ch}</span>)}</span>;
+}
+function useWeightField(titleRef) {
+  const reduce = useReduced();
+  const coarse = useMedia("(pointer: coarse)");
+  useEffect(() => {
+    if (reduce || coarse) return undefined;
+    const root = titleRef.current;
+    let raf = 0, px = -9999, py = -9999, cache = [], vals = [], alive = false;
+    const measure = () => {
+      cache = [...root.querySelectorAll(".wl")].map((el) => { const r = el.getBoundingClientRect(); return { el, cx: r.left + r.width / 2, cy: r.top + r.height / 2 }; });
+      if (vals.length !== cache.length) vals = cache.map(() => 0);
+    };
+    const loop = () => {
+      raf = 0; let any = false;
+      const sy = window.scrollY;
+      if (sy > window.innerHeight) { alive = false; return; }
+      cache.forEach((c, i) => {
+        const d = Math.hypot(px - c.cx, py - (c.cy - (sy - (c.sy0 ?? sy))));
+        const want = clamp(1 - d / 420);
+        vals[i] += (want * want - vals[i]) * 0.14;
+        if (vals[i] > 0.003) any = true; else vals[i] = 0;
+        c.el.style.setProperty("--w", vals[i].toFixed(3));
+      });
+      if (any || px > -9000) { raf = requestAnimationFrame(loop); alive = true; } else alive = false;
+    };
+    const onMove = (e) => { if (window.scrollY > window.innerHeight) return; px = e.clientX; py = e.clientY; if (!raf) { measure(); cache.forEach((c) => { c.sy0 = window.scrollY; }); raf = requestAnimationFrame(loop); } };
+    const onLeave = () => { px = -9999; py = -9999; };
+    measure();
+    window.addEventListener("pointermove", onMove, { passive: true });
+    document.addEventListener("pointerleave", onLeave);
+    window.addEventListener("resize", measure);
+    return () => { cancelAnimationFrame(raf); window.removeEventListener("pointermove", onMove); document.removeEventListener("pointerleave", onLeave); window.removeEventListener("resize", measure); };
+  }, [reduce, coarse, titleRef]);
+}
+
+/* ================= PAGE TRANSITIONS: liquid curtain between sections / pages ================= */
+const bus = { go: null };
+const jumpTo = (id) => {
+  const el = document.getElementById(id);
+  if (!el) return;
+  const y = id === "home" ? 0 : el.getBoundingClientRect().top + window.scrollY;
+  window.scrollTo({ top: y, behavior: "instant" });
+};
+const COV = ["M0 0 H100 V0 Q50 0 0 0 Z", "M0 0 H100 V62 Q50 96 0 62 Z", "M0 0 H100 V100 Q50 100 0 100 Z"];
+const UNC = ["M0 0 Q50 0 100 0 V100 H0 Z", "M0 62 Q50 96 100 62 V100 H0 Z", "M0 100 Q50 100 100 100 V100 H0 Z"];
+function PageCurtain() {
+  const [phase, setPhase] = useState("idle");
+  const job = useRef(null);
+  useEffect(() => {
+    bus.go = (fn) => { if (job.current) return; job.current = fn; setPhase("cover"); };
+    return () => { bus.go = null; };
+  }, []);
+  if (phase === "idle") return null;
+  const ease = [0.76, 0, 0.24, 1];
+  return (
+    <svg className="pg-curtain" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+      {phase === "cover" && (
+        <motion.path key="c" initial={{ d: COV[0] }} animate={{ d: COV }} transition={{ duration: 0.7, ease, times: [0, 0.55, 1] }}
+          onAnimationComplete={() => { const f = job.current; job.current = null; if (f) f(); setPhase("reveal"); }} />
+      )}
+      {phase === "reveal" && (
+        <motion.path key="r" initial={{ d: UNC[0] }} animate={{ d: UNC }} transition={{ duration: 0.75, delay: 0.1, ease, times: [0, 0.45, 1] }}
+          onAnimationComplete={() => setPhase("idle")} />
+      )}
+    </svg>
+  );
+}
+
+/* ================= SMOOTH SCROLL (inertia). Set SMOOTH_SCROLL to false to use the browser's normal scrolling. ================= */
+const SMOOTH_SCROLL = true;
+function useSmoothScroll() {
+  const reduce = useReduced();
+  const coarse = useMedia("(pointer: coarse)");
+  useEffect(() => {
+    if (!SMOOTH_SCROLL || reduce || coarse) return undefined;
+    let target = window.scrollY, cur = target, raf = 0, running = false;
+    const max = () => document.documentElement.scrollHeight - window.innerHeight;
+    const tick = () => {
+      cur += (target - cur) * 0.12;
+      if (Math.abs(target - cur) < 0.5) { cur = target; running = false; }
+      window.scrollTo({ top: cur, behavior: "instant" });
+      raf = running ? requestAnimationFrame(tick) : 0;
+    };
+    const inScrollable = (el) => {
+      while (el && el !== document.body && el !== document.documentElement) {
+        const s = getComputedStyle(el);
+        if (/(auto|scroll)/.test(s.overflowY) && el.scrollHeight > el.clientHeight + 1) return true;
+        el = el.parentElement;
+      }
+      return false;
+    };
+    const onWheel = (e) => {
+      if (e.ctrlKey || e.defaultPrevented) return;
+      if (document.body.style.overflow === "hidden") return;
+      if (inScrollable(e.target)) return;
+      e.preventDefault();
+      if (!running) { target = window.scrollY; cur = target; }
+      const dy = e.deltaMode === 1 ? e.deltaY * 34 : e.deltaMode === 2 ? e.deltaY * window.innerHeight : e.deltaY;
+      target = clamp(target + dy, 0, max());
+      if (!running) { running = true; raf = requestAnimationFrame(tick); }
+    };
+    const onScroll = () => { if (!running) { target = window.scrollY; cur = target; } };
+    window.addEventListener("wheel", onWheel, { passive: false });
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => { cancelAnimationFrame(raf); window.removeEventListener("wheel", onWheel); window.removeEventListener("scroll", onScroll); };
+  }, [reduce, coarse]);
+}
+
+/* ================= CASE STUDY PAGE ================= */
+function CaseStudy({ slug, go }) {
+  const i = PROJECTS.findIndex((p) => p.slug === slug);
+  const p = PROJECTS[i];
+  const theme = useThemeName();
+  const root = useRef(null);
+  const energy = useRef(0);
+  useEffect(() => {
+    document.body.style.overflow = "hidden";
+    root.current?.focus();
+    const esc = (e) => e.key === "Escape" && go("#/close");
+    window.addEventListener("keydown", esc);
+    return () => { window.removeEventListener("keydown", esc); document.body.style.overflow = ""; };
+  }, [go]);
+  if (!p) return null;
+  const n = PROJECTS.length, next = PROJECTS[(i + 1) % n], story = STORY[p.title] || {};
+  const shot = SHOTS[p.title] || {};
+  const points = p.text.split(/(?<=\.)\s+/).filter(Boolean);
+  const kind = p.stack.some((s) => /node|express|mongo|mysql|php/i.test(s)) && p.stack.some((s) => /react/i.test(s)) ? "Full-stack application" : p.stack.some((s) => /php|node/i.test(s)) ? "Web application" : "Website";
+  const art = shot.img || makeArt(p, i, theme);
+  return (
+    <div className="case" ref={root} tabIndex={-1} role="dialog" aria-modal="true" aria-label={`${p.title} case study`}>
+      <div className="case-bar">
+        <a href="#/close" className="case-back">← Back to portfolio</a>
+        <span>Case study {String(i + 1).padStart(2, "0")} / {String(n).padStart(2, "0")}</span>
+        <a href="#/close" className="case-x" aria-label="Close case study">Close ✕</a>
+      </div>
+      <article className="wrap case-in">
+        <p className="eyebrow"><span>{String(i + 1).padStart(2, "0")}</span><i />{kind}</p>
+        <h1 className="case-h">{p.title}</h1>
+        <dl className="case-meta">
+          <div><dt>Type</dt><dd>{kind}</dd></div>
+          <div><dt>Built with</dt><dd>{p.stack.slice(0, 3).join(", ")}{p.stack.length > 3 ? ` +${p.stack.length - 3}` : ""}</dd></div>
+          <div><dt>Links</dt><dd>{[p.live && "Live site", p.code && "Source code"].filter(Boolean).join(" · ") || "Not public"}</dd></div>
+        </dl>
+        <div className="case-art"><LiquidCanvas source={art} alt={`${p.title} preview`} className="case-cv" energyRef={energy} /></div>
+        <div className="case-grid">
+          <section><h2>Overview</h2><p className="case-p">{p.text}</p></section>
+          <section><h2>Highlights</h2><ul className="case-ul">{points.map((t) => <li key={t}>{t}</li>)}</ul></section>
+          {story.problem && <section><h2>The problem</h2><p className="case-p">{story.problem}</p></section>}
+          {story.build && <section><h2>How I built it</h2><p className="case-p">{story.build}</p></section>}
+          {story.result && <section><h2>The result</h2><p className="case-p">{story.result}</p></section>}
+          <section><h2>Built with</h2><div className="badges">{p.stack.map((s) => <span key={s}>{s}</span>)}</div></section>
+        </div>
+        <div className="case-links">
+          {p.live && <a className="btn primary" href={p.live} target="_blank" rel="noreferrer"><span>Open live site</span><b aria-hidden="true">↗</b></a>}
+          {p.code && <a className="btn ghost" href={p.code} target="_blank" rel="noreferrer"><span>View source</span><b aria-hidden="true">↗</b></a>}
+        </div>
+        <a className="case-next" href={`#/project/${next.slug}`}><small>Next project</small><span>{next.title} →</span></a>
+      </article>
+    </div>
+  );
+}
+
 export default function App() {
   const [intro, setIntro] = useState(introWanted);
   const finishIntro = useCallback(() => {
@@ -1325,6 +1800,31 @@ export default function App() {
     setIntro(false);
   }, []);
   useEffect(() => { startPointer(); }, []);
+  useSmoothScroll();
+  const reduceMotion = useReduced();
+  const readSlug = () => { const m = window.location.hash.match(/^#\/project\/([\w-]+)/); return m && PROJECTS.some((p) => p.slug === m[1]) ? m[1] : null; };
+  const [slug, setSlug] = useState(readSlug);
+  useEffect(() => { const pop = () => setSlug(readSlug()); window.addEventListener("popstate", pop); return () => window.removeEventListener("popstate", pop); }, []);
+  const run = useCallback((to) => {
+    if (to.startsWith("#/project/")) { window.history.pushState({}, "", to); setSlug(to.slice(10)); return; }
+    if (window.location.hash.startsWith("#/project/")) window.history.pushState({}, "", window.location.pathname + window.location.search);
+    setSlug(null);
+    if (to !== "#/close") jumpTo(to.slice(1));
+  }, []);
+  const go = useCallback((to) => { if (reduceMotion || !bus.go) run(to); else bus.go(() => run(to)); }, [run, reduceMotion]);
+  useEffect(() => {
+    const onClick = (e) => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const a = e.target.closest && e.target.closest("a[href^='#']");
+      if (!a) return;
+      const h = a.getAttribute("href");
+      if (!h || h === "#") return;
+      e.preventDefault();
+      go(h);
+    };
+    document.addEventListener("click", onClick);
+    return () => document.removeEventListener("click", onClick);
+  }, [go]);
   useEffect(() => {
     document.body.style.overflow = intro ? "hidden" : "";
     return () => { document.body.style.overflow = ""; };
@@ -1332,16 +1832,18 @@ export default function App() {
   return (
     <MotionConfig reducedMotion="user">
       {intro && <Intro onDone={finishIntro} />}
+      <PageCurtain />
+      {slug && <CaseStudy key={slug} slug={slug} go={go} />}
       <ProgressBar />
       <Nav />
       <main>
         <Hero ready={!intro} />
         <Sideways />
-        <Reveal tone="alt"><About /></Reveal>
-        <Reveal tone="inv"><Skills /></Reveal>
+        <Reveal tone="bg"><About /></Reveal>
+        <Reveal tone="bg"><Skills /></Reveal>
         <Reveal tone="bg"><Experience /></Reveal>
-        <Reveal tone="alt"><Projects /></Reveal>
-        <Reveal tone="inv"><Process /></Reveal>
+        <Reveal tone="bg"><Projects /></Reveal>
+        <Reveal tone="bg"><Process /></Reveal>
         <Reveal tone="bg"><Contact /></Reveal>
       </main>
       <footer className="foot">
